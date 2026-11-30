@@ -54,7 +54,12 @@ def create_conversation(path, title):
     SQLite assigns the id. The cursor returned by execute has a lastrowid
     attribute. Save the change so it survives closing the program.
     """
-    raise NotImplementedError("Complete create_conversation")
+    with connect(path) as db:
+        cursor = db.execute(
+            "INSERT INTO conversations (title) VALUES (?)",
+            (title,),
+        )
+        return cursor.lastrowid
 
 
 def list_conversations(path):
@@ -62,7 +67,11 @@ def list_conversations(path):
 
     Each item is a dictionary with keys id and title. Return [] when empty.
     """
-    raise NotImplementedError("Complete list_conversations")
+    with connect(path) as db:
+        rows = db.execute(
+            "SELECT id, title FROM conversations ORDER BY id DESC"
+        ).fetchall()
+        return [dict(row) for row in rows]
 
 
 def add_message(path, conversation_id, role, content):
@@ -71,7 +80,13 @@ def add_message(path, conversation_id, role, content):
     conversation_id refers to an existing conversation; role is either 'user'
     or 'assistant'. Store content exactly as given, including quotes/newlines.
     """
-    raise NotImplementedError("Complete add_message")
+    with connect(path) as db:
+        cursor = db.execute(
+            "INSERT INTO messages (conversation_id, role, content) "
+            "VALUES (?, ?, ?)",
+            (conversation_id, role, content),
+        )
+        return cursor.lastrowid
 
 
 def get_messages(path, conversation_id):
@@ -80,7 +95,13 @@ def get_messages(path, conversation_id):
     Each dictionary has keys id, conversation_id, role, and content.
     Return [] when there are no messages for that conversation.
     """
-    raise NotImplementedError("Complete get_messages")
+    with connect(path) as db:
+        rows = db.execute(
+            "SELECT id, conversation_id, role, content FROM messages "
+            "WHERE conversation_id = ? ORDER BY id ASC",
+            (conversation_id,),
+        ).fetchall()
+        return [dict(row) for row in rows]
 
 
 def search_messages(path, term):
@@ -91,4 +112,14 @@ def search_messages(path, term):
     Match ASCII letters without regard to case. An empty term matches every
     message. LIKE's % and _ wildcards keep their usual meaning.
     """
-    raise NotImplementedError("Complete search_messages")
+    pattern = f"%{term}%"
+    with connect(path) as db:
+        rows = db.execute(
+            "SELECT m.id, c.title, m.role, m.content "
+            "FROM messages m "
+            "JOIN conversations c ON c.id = m.conversation_id "
+            "WHERE m.content LIKE ? "
+            "ORDER BY m.id ASC",
+            (pattern,),
+        ).fetchall()
+        return [dict(row) for row in rows]
